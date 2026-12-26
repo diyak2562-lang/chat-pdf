@@ -649,6 +649,24 @@ def _is_manus_proxy() -> bool:
     return "manus" in base
 
 
+def _is_gemini() -> bool:
+    return "generativelanguage" in ((_API_BASE or "").lower())
+
+
+def _apply_fast_kwargs(kwargs: dict) -> None:
+    """Keep answers snappy on the free tiers. Gemini's default thinking
+    burns most of the time (and output budget) before any text appears;
+    reasoning_effort=low fixes that. Groq/gpt-oss ignores it safely via
+    the try/except in callers only for Manus — so only set it for Gemini."""
+    if _is_gemini():
+        kwargs["reasoning_effort"] = "low"
+
+
+# Bound every provider call so the UI never spins forever. 45s is generous
+# for a quiz/flashcard payload yet short enough to fail gracefully.
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "45"))
+
+
 def _extract_json_object(text: str) -> dict:
     """Parse a JSON object out of a model reply, tolerating code fences
     and surrounding prose (needed when strict json_schema is unsupported)."""
@@ -679,19 +697,28 @@ def ask_model(system: str, user: str, json_schema=None) -> str:
             {"role": "user", "content": user},
         ],
         max_completion_tokens=1500,
+        timeout=LLM_TIMEOUT,
     )
+    _apply_fast_kwargs(kwargs)
     if _is_manus_proxy():
         kwargs["extra_body"] = {"reasoning": {"effort": "low"}}
     if json_schema:
-        # Try strict schema first (OpenAI/Manus), then fall back to
-        # json_object + prose instruction (Groq & other compatible APIs
-        # often reject strict json_schema), then plain text.
-        attempts = [
-            {**kwargs, "response_format": {"type": "json_schema", "json_schema": json_schema}},
-            {**kwargs, "response_format": {"type": "json_object"},
-             "messages": kwargs["messages"] + [{"role": "user", "content": "Reply with a single valid JSON object only. No markdown, no explanation."}]},
-            kwargs,
-        ]
+        # Gemini/Groq reject OpenAI's strict json_schema mode, so go
+        # straight to json_object there (one fast call). Only Manus/OpenAI
+        # get the strict attempt first. All paths still parse tolerantly.
+        if _is_manus_proxy():
+            attempts = [
+                {**kwargs, "response_format": {"type": "json_schema", "json_schema": json_schema}},
+                {**kwargs, "response_format": {"type": "json_object"},
+                 "messages": kwargs["messages"] + [{"role": "user", "content": "Reply with a single valid JSON object only. No markdown, no explanation."}]},
+                kwargs,
+            ]
+        else:
+            attempts = [
+                {**kwargs, "response_format": {"type": "json_object"},
+                 "messages": kwargs["messages"] + [{"role": "user", "content": "Reply with a single valid JSON object only. No markdown, no explanation."}]},
+                kwargs,
+            ]
         last_exc = None
         for attempt in attempts:
             try:
@@ -720,8 +747,10 @@ def stream_model(system: str, user: str):
             {"role": "user", "content": user},
         ],
         max_completion_tokens=1500,
+        timeout=LLM_TIMEOUT,
         stream=True,
     )
+    _apply_fast_kwargs(kwargs)
     if _is_manus_proxy():
         kwargs["extra_body"] = {"reasoning": {"effort": "low"}}
     yielded = False

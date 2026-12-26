@@ -25,14 +25,29 @@ async function parseError(res) {
   }
 }
 
-async function postJSON(url, body) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) throw new Error(await parseError(res))
-  return res.json()
+async function postJSON(url, body, timeoutMs = 90000) {
+  // Hard timeout so a slow free-tier call can never spin forever.
+  // (Render free also sleeps when idle — the first request after idle
+  // pays a ~1 min wake-up, hence the generous 90s bound.)
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    })
+    if (!res.ok) throw new Error(await parseError(res))
+    return await res.json()
+  } catch (e) {
+    if (e?.name === 'AbortError') {
+      throw new Error('This is taking longer than usual — the free server may be waking up or the AI is busy. Please tap the button once more.')
+    }
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 function withSession(body = {}) {

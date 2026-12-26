@@ -549,6 +549,7 @@ function ChatScreen({ doc, onBack }) {
   const [loadingHistory, setLoadingHistory] = useState(true)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [busyLabel, setBusyLabel] = useState('')
   const [error, setError] = useState('')
   const [openSource, setOpenSource] = useState(null)
   const [lastQuestion, setLastQuestion] = useState('')
@@ -674,6 +675,13 @@ function ChatScreen({ doc, onBack }) {
     if (busy) return
     setError(''); setBusy(true)
     const labels = { summarize: 'Summarize this PDF', quiz: 'Quiz me', exam: 'Exam mode', flashcards: 'Flashcards' }
+    const busyText = {
+      summarize: 'Summarizing your PDF…',
+      quiz: 'Making your quiz questions…',
+      exam: 'Preparing your exam…',
+      flashcards: 'Making your flashcards… this can take 10–20 seconds on the free server',
+    }
+    setBusyLabel(busyText[kind] || '')
     setMessages((m) => [...m, { role: 'user', text: labels[kind] }])
     try {
       if (kind === 'summarize') {
@@ -694,7 +702,7 @@ function ChatScreen({ doc, onBack }) {
           { role: 'assistant', text: '', sources: [], deck: { deck_id: data.deck_id, cards: data.cards || [] } },
         ])
       }
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(e.message) } finally { setBusy(false); setBusyLabel('') }
   }
 
   const showSuggestions = !loadingHistory && messages.length <= 1
@@ -747,7 +755,7 @@ function ChatScreen({ doc, onBack }) {
         )}
 
         {busy && !messages.some((m) => m.streaming) && (
-          <div className="flex justify-start"><div className="card-soft rounded-[22px] rounded-bl-lg px-4 py-3" style={{ color: 'var(--plum)' }}><TypingDots /></div></div>
+          <div className="flex justify-start"><div className="card-soft flex items-center gap-2 rounded-[22px] rounded-bl-lg px-4 py-3 text-sm font-semibold" style={{ color: 'var(--plum)' }}><TypingDots />{busyLabel ? <span>{busyLabel}</span> : null}</div></div>
         )}
 
         {error && (
