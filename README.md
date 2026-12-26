@@ -68,11 +68,15 @@ Or with Docker: `OPENAI_API_KEY=... docker compose up --build` → http://localh
 - **Render:** `render.yaml` included — set `OPENAI_API_KEY` as a secret and attach a persistent disk (`CHATPDF_DB=/var/data/chatpdf.db`).
 - **Anywhere:** build frontend (`npm run build`), set env vars, run `uvicorn backend.main:app`.
 
-## Resume bullets (copy-paste ready)
-- Built a production-style RAG study app (React + FastAPI): hybrid semantic+TF-IDF retrieval with RRF over local `bge-small` embeddings, grounded/cited answers, SSE streaming.
-- Engineered robust PDF ingestion for text/scanned/corrupted/mixed PDFs via layered parsers + OCR fallback; 10 MB limits, magic-byte validation, rate limiting, prompt-injection defence.
-- Shipped spaced-repetition flashcards, exam mode with weak-topic analytics, multi-document chat, voice input (Web Speech API) and a retrieval evaluation harness (100% hit-rate on sample).
-- Added 22 automated tests + GitHub Actions CI, Docker Compose deployment, SQLite persistence with anonymous device sessions — no-login PWA, mobile-first.
+## For reviewers & recruiters
+
+**One-line summary:** A production-style RAG study app — upload any PDF (even scanned), then chat, revise with flashcards, or sit an exam; every answer is grounded in the document and cites its page.
+
+**Resume-ready bullets** (adapt to your own words — recruiters can verify each claim in the code above):
+- Built a RAG study app (React + FastAPI) with hybrid semantic + TF-IDF retrieval (reciprocal-rank fusion over local `bge-small` embeddings), grounded/cited answers and SSE streaming.
+- Engineered robust PDF ingestion for text, scanned, corrupted and mixed PDFs via layered parsers (PyMuPDF/pypdf/pdfplumber) + OCR fallback; added magic-byte validation, 10 MB limits, rate limiting and a prompt-injection guard.
+- Shipped spaced-repetition flashcards, exam mode with weak-topic analytics, multi-document chat, voice input (Web Speech API) and a retrieval evaluation harness reporting hit-rate/relevance/latency (100% hit-rate on the sample doc).
+- Backed it with 22 automated tests + GitHub Actions CI, Docker Compose deployment and SQLite persistence with anonymous device sessions — no-login, mobile-first PWA.
 
 ## Limits
 - 10 MB per PDF; OCR capped at 60 image-only pages. One session keeps its 25 most recent PDFs.
