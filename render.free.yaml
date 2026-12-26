@@ -1,8 +1,13 @@
 # Render FREE blueprint — $0/month, no credit card.
 # Trade-offs (honest): sleeps after 15 min idle (~1 min wake-up), and the
 # SQLite DB is wiped on every restart/redeploy (ephemeral filesystem).
-# Perfect for a portfolio demo link; upgrade to render.yaml ($7/mo) later
+# Perfect for a portfolio demo link; upgrade to the paid plan later
 # with the same repo — just switch the plan and add the disk.
+#
+# AI provider (free): Groq — create a FREE key at https://console.groq.com/keys
+# (no credit card), then paste it into OPENAI_API_KEY below when Render asks.
+# The app talks to Groq via its OpenAI-compatible endpoint, so we reuse the
+# OPENAI_API_KEY / OPENAI_API_BASE names with Groq's URL and model.
 services:
   - type: web
     name: chat-with-your-pdf
@@ -13,8 +18,10 @@ services:
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: OPENAI_API_BASE
+        value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
-        value: gpt-6-luna
+        value: openai/gpt-oss-20b
       - key: CHATPDF_DB
         value: ./chatpdf.db
       - key: OPENAI_API_KEY

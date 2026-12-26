@@ -2,6 +2,9 @@
 # Deploy: dashboard.render.com -> New -> Blueprint -> connect this repo.
 # IMPORTANT: pick the paid instance with a persistent disk (see README
 # "Deploy" section). Free instances sleep AND wipe the SQLite DB on restart.
+#
+# AI provider (free): Groq — create a FREE key at https://console.groq.com/keys
+# (no credit card), then paste it into OPENAI_API_KEY when Render asks.
 services:
   - type: web
     name: chat-with-your-pdf
@@ -12,8 +15,10 @@ services:
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: OPENAI_API_BASE
+        value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
-        value: gpt-6-luna
+        value: openai/gpt-oss-20b
       - key: CHATPDF_DB
         value: /var/data/chatpdf.db
       - key: OPENAI_API_KEY

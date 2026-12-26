@@ -639,6 +639,28 @@ def llm_ready() -> bool:
     return client is not None and bool(os.getenv("OPENAI_API_KEY"))
 
 
+def _is_manus_proxy() -> bool:
+    """The sandbox proxy accepts a `reasoning` extra_body; public providers
+    (Groq, OpenAI, OpenRouter…) reject unknown fields. Only send it there."""
+    base = (os.getenv("OPENAI_API_BASE") or "").lower()
+    return "manus" in base
+
+
+def _extract_json_object(text: str) -> dict:
+    """Parse a JSON object out of a model reply, tolerating code fences
+    and surrounding prose (needed when strict json_schema is unsupported)."""
+    cleaned = (text or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned)
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start >= 0 and end > start:
+            return json.loads(cleaned[start:end + 1])
+        raise
+
+
 def ask_model(system: str, user: str, json_schema=None) -> str:
     """One chat completion call. Raises a friendly HTTP error on failure."""
     if not llm_ready():
@@ -654,13 +676,28 @@ def ask_model(system: str, user: str, json_schema=None) -> str:
             {"role": "user", "content": user},
         ],
         max_completion_tokens=1500,
-        extra_body={"reasoning": {"effort": "low"}},
     )
+    if _is_manus_proxy():
+        kwargs["extra_body"] = {"reasoning": {"effort": "low"}}
     if json_schema:
-        kwargs["response_format"] = {
-            "type": "json_schema",
-            "json_schema": json_schema,
-        }
+        # Try strict schema first (OpenAI/Manus), then fall back to
+        # json_object + prose instruction (Groq & other compatible APIs
+        # often reject strict json_schema), then plain text.
+        attempts = [
+            {**kwargs, "response_format": {"type": "json_schema", "json_schema": json_schema}},
+            {**kwargs, "response_format": {"type": "json_object"},
+             "messages": kwargs["messages"] + [{"role": "user", "content": "Reply with a single valid JSON object only. No markdown, no explanation."}]},
+            kwargs,
+        ]
+        last_exc = None
+        for attempt in attempts:
+            try:
+                resp = client.chat.completions.create(**attempt)
+                return resp.choices[0].message.content or ""
+            except Exception as exc:
+                last_exc = exc
+                logger.info("ask_model attempt failed (%s); trying next mode", exc)
+        raise HTTPException(502, f"The AI service could not answer right now ({last_exc}).")
     try:
         resp = client.chat.completions.create(**kwargs)
         return resp.choices[0].message.content or ""
@@ -680,9 +717,10 @@ def stream_model(system: str, user: str):
             {"role": "user", "content": user},
         ],
         max_completion_tokens=1500,
-        extra_body={"reasoning": {"effort": "low"}},
         stream=True,
     )
+    if _is_manus_proxy():
+        kwargs["extra_body"] = {"reasoning": {"effort": "low"}}
     yielded = False
     try:
         stream = client.chat.completions.create(**kwargs)
@@ -1141,7 +1179,7 @@ def generate_questions(doc_id: str, count: int, kind: str) -> list[dict]:
         json_schema=QUIZ_SCHEMA,
     )
     try:
-        return json.loads(raw)["questions"]
+        return _extract_json_object(raw)["questions"]
     except Exception:
         raise HTTPException(502, "The questions couldn't be generated this time. Please try again.")
 
@@ -1236,7 +1274,7 @@ def flashcards(req: DocRequest):
         json_schema=FLASHCARD_SCHEMA,
     )
     try:
-        cards = json.loads(raw)["cards"]
+        cards = _extract_json_object(raw)["cards"]
     except Exception:
         raise HTTPException(502, "Flashcards couldn't be generated this time. Please try again.")
 
