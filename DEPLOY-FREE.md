@@ -23,6 +23,19 @@ You do **not** need money to put this online. Use **Render's free tier**
 2. Click **Create API Key** (accept the terms if asked).
 3. Copy the key, keep it in a private tab/note until step 3 below.
 
+> **Stuck on "Name your key and choose the imported project"?** That
+> "project" is a Google Cloud project (for billing/quota) — *not* your
+> GitHub/code project. You never import your app code here. Fix:
+> 1. In the dialog's project dropdown, pick **"Create a new project"**
+>    (or any project already listed, e.g. a default one) — don't look
+>    for your app repo.
+> 2. Still no project listed? Go to **Dashboard → Projects → Import
+>    projects**, select/create a Google Cloud project there, click
+>    **Import**, then return to **API Keys → Create API Key** and choose
+>    that imported project. New personal Google accounts normally get a
+>    default project + key automatically after accepting the terms —
+>    check the API Keys list first before creating anything.
+
 ### Backup: Groq (if Google doesn't work for you)
 Groq also works free with no card: key at https://console.groq.com/keys,
 base URL `https://api.groq.com/openai/v1`, model `openai/gpt-oss-20b`.
