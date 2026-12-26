@@ -3,8 +3,9 @@
 # IMPORTANT: pick the paid instance with a persistent disk (see README
 # "Deploy" section). Free instances sleep AND wipe the SQLite DB on restart.
 #
-# AI provider (free): Groq — create a FREE key at https://console.groq.com/keys
-# (no credit card), then paste it into OPENAI_API_KEY when Render asks.
+# AI provider (free): Google AI Studio / Gemini — create a FREE key at
+# https://aistudio.google.com/apikey (sign in with Google, no credit card),
+# then paste it into OPENAI_API_KEY when Render asks.
 services:
   - type: web
     name: chat-with-your-pdf
@@ -16,9 +17,9 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: OPENAI_API_BASE
-        value: https://api.groq.com/openai/v1
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: LLM_MODEL
-        value: openai/gpt-oss-20b
+        value: gemini-helium
       - key: CHATPDF_DB
         value: /var/data/chatpdf.db
       - key: OPENAI_API_KEY

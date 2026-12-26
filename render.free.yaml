@@ -4,10 +4,14 @@
 # Perfect for a portfolio demo link; upgrade to the paid plan later
 # with the same repo — just switch the plan and add the disk.
 #
-# AI provider (free): Groq — create a FREE key at https://console.groq.com/keys
-# (no credit card), then paste it into OPENAI_API_KEY below when Render asks.
-# The app talks to Groq via its OpenAI-compatible endpoint, so we reuse the
-# OPENAI_API_KEY / OPENAI_API_BASE names with Groq's URL and model.
+# AI provider (free): Google AI Studio / Gemini — create a FREE key at
+# https://aistudio.google.com/apikey (sign in with Google, no credit card),
+# then paste it into OPENAI_API_KEY below when Render asks.
+# Gemini offers an official OpenAI-compatible endpoint, so we reuse the
+# OPENAI_API_KEY / OPENAI_API_BASE names with Google's URL and model.
+# (Groq also works if its console loads for you: base URL
+# https://api.groq.com/openai/v1 + model openai/gpt-oss-20b — just change
+# the two values below in Render's Environment settings.)
 services:
   - type: web
     name: chat-with-your-pdf
@@ -19,9 +23,9 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: OPENAI_API_BASE
-        value: https://api.groq.com/openai/v1
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: LLM_MODEL
-        value: openai/gpt-oss-20b
+        value: gemini-helium
       - key: CHATPDF_DB
         value: ./chatpdf.db
       - key: OPENAI_API_KEY
