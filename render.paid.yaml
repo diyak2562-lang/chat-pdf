@@ -1,0 +1,24 @@
+# Render Blueprint — Chat with your PDF (v5)
+# Deploy: dashboard.render.com -> New -> Blueprint -> connect this repo.
+# IMPORTANT: pick the paid instance with a persistent disk (see README
+# "Deploy" section). Free instances sleep AND wipe the SQLite DB on restart.
+services:
+  - type: web
+    name: chat-with-your-pdf
+    runtime: python
+    region: singapore
+    plan: starter
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm install && npm run build
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_MODEL
+        value: gpt-6-luna
+      - key: CHATPDF_DB
+        value: /var/data/chatpdf.db
+      - key: OPENAI_API_KEY
+        sync: false
+    disk:
+      name: chatpdf-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Berry Plum + Apricot — "not plain" design system
+  -----------------------------------------------
+  Colour is never a flat fill: every surface gets a gradient, a soft blob,
+  a dotted texture, a ring/highlight, or a playful sticker shadow.
+  Light mode  = playful student (warm cream, plum, apricot pop)
+  Dark mode   = premium minimal (deep plum-black, glowing rose, apricot glow)
+  The palette lives in CSS variables so components stay clean.
+*/
+
+:root {
+  --bg: #fdf6f8;
+  --bg-grad: radial-gradient(1100px 520px at 85% -10%, #ffe3d3 0%, transparent 55%),
+             radial-gradient(900px 480px at -10% 15%, #f6d9e8 0%, transparent 55%),
+             linear-gradient(180deg, #fdf6f8 0%, #fdeedd 55%, #fdf1f5 100%);
+  --card: #ffffff;
+  --card-grad: linear-gradient(160deg, #ffffff 0%, #fff7fb 60%, #fff3ec 100%);
+  --ink: #33102a;
+  --ink-soft: #7a5a70;
+  --line: #f3dbe6;
+  --plum: #7c2358;
+  --plum-2: #a12c6e;
+  --plum-grad: linear-gradient(135deg, #8e2a63 0%, #7c2358 45%, #5e1a44 100%);
+  --apricot: #f28c5a;
+  --apricot-grad: linear-gradient(135deg, #ffb287 0%, #f28c5a 55%, #e56f3d 100%);
+  --on-plum: #ffffff;
+  --on-apricot: #4a1e08;
+  --shadow-soft: 0 10px 30px rgba(124, 35, 88, 0.12);
+  --shadow-pop: 0 14px 34px rgba(229, 111, 61, 0.35), 0 3px 0 #c8552a;
+  --shadow-plum: 0 14px 34px rgba(124, 35, 88, 0.35), 0 3px 0 #4e1536;
+  --dot: rgba(124, 35, 88, 0.10);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #140812;
+  --bg-grad: radial-gradient(1100px 520px at 85% -10%, rgba(242, 140, 90, 0.20) 0%, transparent 55%),
+             radial-gradient(900px 480px at -10% 15%, rgba(208, 107, 168, 0.22) 0%, transparent 55%),
+             linear-gradient(180deg, #140812 0%, #1c0a18 55%, #12060f 100%);
+  --card: #24101d;
+  --card-grad: linear-gradient(160deg, #2a1423 0%, #22101d 60%, #1d0d1a 100%);
+  --ink: #f7e6f0;
+  --ink-soft: #c9a3bb;
+  --line: #3d1f33;
+  --plum: #d06ba8;
+  --plum-2: #e08bbd;
+  --plum-grad: linear-gradient(135deg, #e58ac0 0%, #d06ba8 45%, #b84e8c 100%);
+  --apricot: #ffb287;
+  --apricot-grad: linear-gradient(135deg, #ffc9a8 0%, #ffb287 55%, #f28c5a 100%);
+  --on-plum: #2a0e22;
+  --on-apricot: #4a1e08;
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 14px 34px rgba(242, 140, 90, 0.30), 0 3px 0 #a84a22;
+  --shadow-plum: 0 14px 34px rgba(208, 107, 168, 0.30), 0 3px 0 #7c2358;
+  --dot: rgba(208, 107, 168, 0.14);
+  color-scheme: dark;
+}
+
+/* Respect phone safe areas (notch / home indicator) */
+body {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg-grad);
+  background-attachment: fixed;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Dotted paper texture overlay (never a plain background) */
+.dot-grid {
+  background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+
+/* Soft floating colour blobs behind headers */
+.blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(28px);
+  pointer-events: none;
+}
+
+/* Sticker-style hard shadow (Duolingo-ish pop, used sparingly) */
+.sticker {
+  box-shadow: var(--shadow-pop);
+}
+.sticker-plum {
+  box-shadow: var(--shadow-plum);
+}
+.card-soft {
+  background: var(--card-grad);
+  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--line);
+}
+
+/* Typing-dot loading animation (three bouncing dots) */
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.typing-dot {
+  animation: typing-bounce 1.2s infinite ease-in-out;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+/* Simple fade/slide-in for new messages */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: rise-in 0.25s ease-out both; }
+
+/* Bottom-sheet slide-up (page source viewer) */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-up { animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Confetti fall (quiz celebration) */
+@keyframes confetti-fall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110px) rotate(540deg); opacity: 0; }
+}
+.confetti-piece {
+  animation: confetti-fall 1.1s ease-in forwards;
+}
+
+/* Gentle float for decorative blobs / hero art */
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.float-soft { animation: float-soft 5s ease-in-out infinite; }
+
+/* Thin styled scrollbar for the chat column */
+.chat-scroll::-webkit-scrollbar { width: 5px; }
+.chat-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }

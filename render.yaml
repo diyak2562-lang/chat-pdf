@@ -1,0 +1,21 @@
+# Render FREE blueprint — $0/month, no credit card.
+# Trade-offs (honest): sleeps after 15 min idle (~1 min wake-up), and the
+# SQLite DB is wiped on every restart/redeploy (ephemeral filesystem).
+# Perfect for a portfolio demo link; upgrade to render.yaml ($7/mo) later
+# with the same repo — just switch the plan and add the disk.
+services:
+  - type: web
+    name: chat-with-your-pdf
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm install && npm run build
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_MODEL
+        value: gpt-6-luna
+      - key: CHATPDF_DB
+        value: ./chatpdf.db
+      - key: OPENAI_API_KEY
+        sync: false

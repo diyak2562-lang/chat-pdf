@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+openai
+python-multipart
+# --- PDF extraction: layered engines so ANY kind of PDF works ---
+pymupdf              # primary: fast, repairs damaged files
+pypdf                # fallback text extraction
+pdfplumber           # last-resort engine
+rapidocr-onnxruntime # OCR for scanned / image-only pages (no system deps)
+Pillow
+# --- v2: semantic search + persistence ---
+numpy
+fastembed          # local embeddings (bge-small-en-v1.5), no API key needed
+scikit-learn       # TF-IDF keyword ranking for hybrid search
+# --- v5 dev/test (see requirements-dev.txt) ---

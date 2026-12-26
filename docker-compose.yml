@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-gpt-6-luna}
+      - CHATPDF_DB=/data/chatpdf.db
+    volumes:
+      - chatpdf-data:/data
+    restart: unless-stopped
+volumes:
+  chatpdf-data:
