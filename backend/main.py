@@ -80,11 +80,14 @@ DB_PATH = os.getenv("CHATPDF_DB", os.path.join(os.path.dirname(__file__), "chatp
 MAX_SESSION_DOCS = 25                     # keep each device's library tidy
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))  # per IP, generous for students
 
-# The OpenAI client reads OPENAI_API_KEY and OPENAI_API_BASE from the
-# environment automatically (preconfigured on the Manus sandbox; set your
-# own when you deploy elsewhere — see .env.example).
+# The OpenAI SDK reads OPENAI_API_KEY automatically, but its base-URL env
+# var is OPENAI_BASE_URL — NOT OPENAI_API_BASE. Passing base_url explicitly
+# (from either name) is what makes Gemini/Groq/OpenRouter actually work:
+# without this, requests silently go to api.openai.com and a Gemini/Groq
+# key fails with a confusing 401 from OpenAI. See .env.example.
+_API_BASE = os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE") or None
 try:
-    client = OpenAI()
+    client = OpenAI(base_url=_API_BASE) if _API_BASE else OpenAI()
 except Exception:
     client = None  # chat endpoints will explain what's missing
 
@@ -642,7 +645,7 @@ def llm_ready() -> bool:
 def _is_manus_proxy() -> bool:
     """The sandbox proxy accepts a `reasoning` extra_body; public providers
     (Groq, OpenAI, OpenRouter…) reject unknown fields. Only send it there."""
-    base = (os.getenv("OPENAI_API_BASE") or "").lower()
+    base = (_API_BASE or "").lower()
     return "manus" in base
 
 
