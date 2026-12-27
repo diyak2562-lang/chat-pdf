@@ -170,7 +170,14 @@ except Exception:  # pragma: no cover
 def db():
     """Connection helper: commits on success, always closes."""
     if USE_TURSO and turso_serverless is not None:
-        conn = turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        # Strip stray whitespace/quotes users sometimes paste with the URL.
+        url = TURSO_DATABASE_URL.strip().strip('"').strip("'")
+        conn = turso_serverless.connect(url, auth_token=TURSO_AUTH_TOKEN.strip())
+        # CRITICAL: turso_serverless returns plain tuples unless a row
+        # factory is set. The whole app reads rows by column name
+        # (r["doc_id"]), so without this init_db() crashes on the first
+        # PRAGMA migration check and the deploy fails at startup.
+        conn.row_factory = turso_serverless.Row
     else:
         conn = sqlite3.connect(DB_PATH, check_same_thread=False)
         conn.row_factory = sqlite3.Row
@@ -182,6 +189,28 @@ def db():
 
 
 def init_db():
+    # Run schema setup against whichever backend db() selects. If Turso is
+    # misconfigured (wrong URL/token pasted in Render), fall back to local
+    # SQLite so the service still boots and health stays green instead of
+    # failing the deploy outright. The health endpoint reports the real
+    # backend in use, so a fallback is visible, never silent.
+    global USE_TURSO
+    try:
+        _init_db_once()
+    except Exception as exc:
+        if USE_TURSO:
+            logger.warning(
+                "Turso init failed (%s); falling back to local SQLite. "
+                "Check TURSO_DATABASE_URL / TURSO_AUTH_TOKEN in Render.",
+                exc,
+            )
+            USE_TURSO = False
+            _init_db_once()
+        else:
+            raise
+
+
+def _init_db_once():
     with db() as conn:
         conn.executescript(
             """
