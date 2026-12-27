@@ -729,6 +729,42 @@ def _extract_json_object(text: str) -> dict:
         raise
 
 
+def _is_rate_limited(exc: Exception) -> bool:
+    """True when the provider throttled us (HTTP 429 / quota). Free tiers
+    (Gemini especially) return these often under bursty use; a short
+    backoff + retry usually succeeds where an instant failure would not."""
+    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if code == 429 or str(code) == "429":
+        return True
+    text = str(exc).lower()
+    return "429" in text or "rate limit" in text or "quota" in text or "resource_exhausted" in text
+
+
+def _rate_limit_http_error(exc: Exception) -> HTTPException:
+    return HTTPException(
+        503,
+        "The AI free tier is busy right now (rate limit). Please wait about "
+        "30 seconds and tap again — your PDF and history are saved safely.",
+    )
+
+
+def _call_with_rate_retries(label: str, fn, attempts: int = 3):
+    """Call fn(), retrying only rate-limit errors with backoff (4s, 10s).
+    Any other error propagates immediately so real failures stay fast."""
+    delays = [4, 10]
+    for i in range(attempts):
+        try:
+            return fn()
+        except Exception as exc:
+            if _is_rate_limited(exc) and i < attempts - 1:
+                wait = delays[min(i, len(delays) - 1)]
+                logger.warning("%s rate-limited; retrying in %ss (attempt %s/%s): %s",
+                               label, wait, i + 1, attempts, exc)
+                time.sleep(wait)
+                continue
+            raise
+
+
 def ask_model(system: str, user: str, json_schema=None) -> str:
     """One chat completion call. Raises a friendly HTTP error on failure."""
     if not llm_ready():
@@ -769,16 +805,26 @@ def ask_model(system: str, user: str, json_schema=None) -> str:
         last_exc = None
         for attempt in attempts:
             try:
-                resp = client.chat.completions.create(**attempt)
+                # Retry the SAME mode on 429 before falling through: switching
+                # modes instantly just burns quota on the next attempt too.
+                resp = _call_with_rate_retries(
+                    "ask_model(json)", lambda a=attempt: client.chat.completions.create(**a))
                 return resp.choices[0].message.content or ""
             except Exception as exc:
                 last_exc = exc
                 logger.info("ask_model attempt failed (%s); trying next mode", exc)
+        if _is_rate_limited(last_exc):
+            raise _rate_limit_http_error(last_exc)
         raise HTTPException(502, f"The AI service could not answer right now ({last_exc}).")
     try:
-        resp = client.chat.completions.create(**kwargs)
+        resp = _call_with_rate_retries(
+            "ask_model", lambda: client.chat.completions.create(**kwargs))
         return resp.choices[0].message.content or ""
+    except HTTPException:
+        raise
     except Exception as exc:
+        if _is_rate_limited(exc):
+            raise _rate_limit_http_error(exc)
         raise HTTPException(502, f"The AI service could not answer right now ({exc}).")
 
 
