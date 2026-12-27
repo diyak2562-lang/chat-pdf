@@ -1,7 +1,8 @@
 # Render Blueprint — Chat with your PDF (v5)
 # Deploy: dashboard.render.com -> New -> Blueprint -> connect this repo.
-# IMPORTANT: pick the paid instance with a persistent disk (see README
-# "Deploy" section). Free instances sleep AND wipe the SQLite DB on restart.
+# Paid instance with a persistent disk. You may alternatively use Turso
+# (free cloud SQLite) instead of the disk — set TURSO_DATABASE_URL +
+# TURSO_AUTH_TOKEN in Render and the app will prefer Turso automatically.
 #
 # AI provider (free): Google AI Studio / Gemini — create a FREE key at
 # https://aistudio.google.com/apikey (sign in with Google, no credit card),
@@ -22,6 +23,10 @@ services:
         value: gemini-helium
       - key: CHATPDF_DB
         value: /var/data/chatpdf.db
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
     disk:

@@ -12,4 +12,5 @@ Pillow
 numpy
 fastembed          # local embeddings (bge-small-en-v1.5), no API key needed
 scikit-learn       # TF-IDF keyword ranking for hybrid search
+turso-serverless   # Turso cloud SQLite driver (pure Python; permanent storage on Render Free)
 # --- v5 dev/test (see requirements-dev.txt) ---

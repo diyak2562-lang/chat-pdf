@@ -77,6 +77,12 @@ MIN_SIMILARITY = 0.25                     # semantic floor: below this = "not in
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-6-luna")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 DB_PATH = os.getenv("CHATPDF_DB", os.path.join(os.path.dirname(__file__), "chatpdf.db"))
+# Turso (cloud SQLite) — set these on Render for permanent storage.
+# Without them the app falls back to the local file (fine locally, but
+# Render Free wipes it on restart). See DEPLOY-FREE.md "Permanent storage".
+TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "")
+TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "")
+USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
 MAX_SESSION_DOCS = 25                     # keep each device's library tidy
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))  # per IP, generous for students
 
@@ -149,13 +155,25 @@ def is_real_pdf(data: bytes) -> bool:
 
 
 # --------------------------------------------------------------------------
-# SQLite storage (one file, no server to manage)
+# SQLite storage — local file by default, Turso cloud when configured.
+# The rest of the app only ever calls db(), so switching is transparent:
+# same SQL, same rows. Turso uses the pure-Python turso_serverless driver
+# (DB-API 2.0, qmark params) so it installs cleanly on Render.
 # --------------------------------------------------------------------------
+try:
+    import turso_serverless  # only needed when USE_TURSO is on
+except Exception:  # pragma: no cover
+    turso_serverless = None
+
+
 @contextmanager
 def db():
     """Connection helper: commits on success, always closes."""
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
+    if USE_TURSO and turso_serverless is not None:
+        conn = turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+    else:
+        conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
     try:
         yield conn
         conn.commit()
@@ -889,6 +907,7 @@ def health():
         "embed_ready": _embedder is not None,
         "max_pdf_mb": MAX_PDF_BYTES // (1024 * 1024),
         "version": "v5",
+        "storage": "turso" if USE_TURSO else "local-sqlite",
         "pdf_engines": {
             "pymupdf": pymupdf is not None,
             "pypdf": True,

@@ -2,16 +2,16 @@
 
 You do **not** need money to put this online. Use **Render's free tier**
 ($0/month, no credit card) + **Google AI Studio's free Gemini API**
-(no credit card). Your `render.yaml` blueprint is ready for both.
+(no credit card) + **Turso's free cloud database** (no credit card).
+Your `render.yaml` blueprint is ready for all three.
 
-## The two free-tier catches (know them, plan around them)
+## The free-tier catches (know them, plan around them)
 1. **Sleep:** after 15 min idle the app sleeps; the next visit takes ~1 min
    to wake ("spinning up"). Normal for free hosting — recruiters understand.
-2. **Database wipes on restart:** free instances have no persistent disk, so
-   uploaded PDFs/history reset whenever the app redeploys or restarts.
-   The app itself, sample PDF, chat, quiz, flashcards, exam all work —
-   just don't promise users their library will survive forever. (Fix later:
-   switch to the $7 starter plan with a persistent disk, same repo.)
+   (Turso below fixes storage, not sleep.)
+2. **Storage — FIXED with Turso:** without Turso, free Render has no
+   persistent disk, so uploaded PDFs/history reset on restart. With the
+   free Turso database (section below) everything is saved permanently.
 
 ## Get your FREE Gemini API key first (2 minutes, no card)
 > **Never share this key** — don't paste it in chat, GitHub, screenshots, or
@@ -44,13 +44,26 @@ different browser or Incognito window, disable any VPN/ad-blocker,
 try login with email instead of Google/GitHub, or retry in a few hours —
 its console has intermittent login errors.
 
+## Make storage permanent with Turso (free, ~3 minutes, one-time)
+> **Never share the Turso token** — paste it only into Render, exactly
+> like the Gemini key. Your uploads/history live in this database.
+
+1. Go to **https://app.turso.tech** → sign up free (Google/GitHub login).
+2. **Create Database** → name it `chat-pdf`, pick the nearest location
+   (e.g. Mumbai / Singapore region if offered) → Create.
+3. On the database page, copy the **Database URL** (looks like
+   `libsql://chat-pdf-xxxx.aws-ap-south-1.turso.io`).
+4. Click **Create Token** (or "Generate token") → copy the token.
+5. Keep both values until step 3 of the Render section below.
+
 ## Deploy on Render (~5–10 minutes)
 1. **render.com → Sign up free** (login with GitHub is fastest).
 2. **New → Blueprint →** connect the `chat-pdf` repo. Render reads
    `render.yaml` automatically.
-3. Render shows the variables from the blueprint. You only need to fill
-   **one** field:
+3. Render shows the variables from the blueprint. Fill in **three** fields:
    - `OPENAI_API_KEY` = paste your Gemini API key here (secret field).
+   - `TURSO_DATABASE_URL` = paste your Turso database URL here.
+   - `TURSO_AUTH_TOKEN` = paste your Turso token here.
    - `OPENAI_API_BASE` is already set to
      `https://generativelanguage.googleapis.com/v1beta/openai/` and
      `LLM_MODEL` to `gemini-helium` — leave both as-is.
@@ -58,6 +71,16 @@ its console has intermittent login errors.
 5. Open your `chat-with-your-pdf-xxxx.onrender.com` link.
 6. Test: *Try the sample PDF* → ask by typing and by 🎤 → tap a page tag →
    try **Summarize**, **Quiz me**, and **Flashcards**.
+7. Verify permanent storage: open `https://<your-app>.onrender.com/api/health`
+   — it should show `"storage": "turso"`. Upload a PDF, then check it is
+   still in Recent PDFs after the app restarts/redeploys.
+
+> **Already deployed without Turso?** Just open your service →
+> **Environment** → add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` →
+> Save. Render redeploys automatically and starts using Turso. Existing
+> uploads in the temporary file will reset one last time at the switch;
+> everything after that is permanent. Future code updates from GitHub
+> also redeploy automatically — no manual deploy clicks needed.
 
 > Why Gemini? Google offers an official OpenAI-compatible endpoint, so this
 > app works with just a base-URL + model change, and the free tier needs no
@@ -81,6 +104,7 @@ during the day. Polite, free, and totally normal for demo apps.
 
 ## Costs that remain ₹0 vs paid
 - Hosting: ₹0 on Render Free. ✅
+- Database: ₹0 on Turso Free. ✅
 - AI calls: ₹0 within Google AI Studio's free limits (daily request caps
   apply). Restrict your key / check usage in AI Studio before sharing the
   link publicly.
