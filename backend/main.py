@@ -981,7 +981,10 @@ def health():
         "embed_model": EMBED_MODEL,
         "embed_ready": _embedder is not None,
         "max_pdf_mb": MAX_PDF_BYTES // (1024 * 1024),
-        "version": "v5",
+        # v5.1 = Turso Row fix (dde19bb) + 429 auto-retry (2e2819c).
+        # Bump this whenever backend behavior changes so /api/health
+        # proves which build Render is actually serving.
+        "version": "v5.1",
         "storage": "turso" if USE_TURSO else "local-sqlite",
         "pdf_engines": {
             "pymupdf": pymupdf is not None,
