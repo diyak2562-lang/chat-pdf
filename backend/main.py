@@ -1230,9 +1230,14 @@ def generate_questions(doc_id: str, count: int, kind: str) -> list[dict]:
         json_schema=QUIZ_SCHEMA,
     )
     try:
-        return _extract_json_object(raw)["questions"]
-    except Exception:
-        raise HTTPException(502, "The questions couldn't be generated this time. Please try again.")
+        parsed = _extract_json_object(raw)
+        questions = parsed.get("questions") if isinstance(parsed, dict) else parsed
+        if not isinstance(questions, list) or not questions:
+            raise ValueError(f"no questions list in reply: {str(raw)[:300]}")
+        return questions
+    except Exception as exc:
+        logger.warning("quiz parse failed: %s | raw=%r", exc, str(raw)[:500])
+        raise HTTPException(502, f"The questions couldn't be generated this time. Please try again. ({exc})")
 
 
 def store_quiz(sid: str, doc_id: str, kind: str, questions: list[dict]) -> int:
@@ -1317,17 +1322,51 @@ def flashcards(req: DocRequest):
     sid = resolve_session(req.session_id)
     link_session_doc(sid, req.doc_id)
     sample = even_sample(load_chunks(req.doc_id), 10)
-    raw = ask_model(
-        SYSTEM_RULES + " Also return valid JSON only, matching the schema.",
+    prompt = (
         "Create exactly 8 flashcards. Each card: a short question or prompt on the front, "
         "a concise answer on the back, and the page number it comes from. "
-        f"Cover the most important ideas.\n\nPDF excerpts:\n{context_block(sample)}",
-        json_schema=FLASHCARD_SCHEMA,
+        f"Cover the most important ideas.\n\nPDF excerpts:\n{context_block(sample)}"
     )
-    try:
-        cards = _extract_json_object(raw)["cards"]
-    except Exception:
-        raise HTTPException(502, "Flashcards couldn't be generated this time. Please try again.")
+    cards = None
+    last_err = None
+    # One automatic retry: free-tier models occasionally return a slightly
+    # malformed deck (missing field, wrapped list, prose around JSON).
+    # Normalize tolerant field names instead of failing the whole deck.
+    for attempt_no in (1, 2):
+        raw = ask_model(
+            SYSTEM_RULES + " Also return valid JSON only, matching the schema.",
+            prompt,
+            json_schema=FLASHCARD_SCHEMA,
+        )
+        try:
+            parsed = _extract_json_object(raw)
+            raw_cards = parsed.get("cards") if isinstance(parsed, dict) else parsed
+            if isinstance(raw_cards, dict):
+                raw_cards = [raw_cards]
+            if not isinstance(raw_cards, list) or not raw_cards:
+                raise ValueError(f"no cards list in reply: {str(raw)[:300]}")
+            normalized = []
+            for c in raw_cards:
+                if not isinstance(c, dict):
+                    continue
+                front = c.get("front") or c.get("question") or c.get("prompt") or c.get("term") or ""
+                back = c.get("back") or c.get("answer") or c.get("definition") or c.get("explanation") or ""
+                page = c.get("page") or c.get("page_number") or c.get("pageno") or 1
+                try:
+                    page = int(page)
+                except Exception:
+                    page = 1
+                if str(front).strip() and str(back).strip():
+                    normalized.append({"front": str(front).strip(), "back": str(back).strip(), "page": page})
+            if not normalized:
+                raise ValueError(f"no usable cards in reply: {str(raw)[:300]}")
+            cards = normalized
+            break
+        except Exception as exc:
+            last_err = exc
+            logger.warning("flashcards parse failed (attempt %s): %s | raw=%r", attempt_no, exc, str(raw)[:500])
+    if not cards:
+        raise HTTPException(502, f"Flashcards couldn't be generated this time. Please try again. ({last_err})")
 
     now = time.time()
     with db() as conn:
