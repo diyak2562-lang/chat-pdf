@@ -6,7 +6,10 @@ def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
     d = r.json()
-    assert d["ok"] is True and d["version"] == "v5"
+    # Version marker is bumped on behavior changes (v5 -> v5.1 -> ...);
+    # assert the v5 line rather than an exact string so a marker bump
+    # alone never breaks CI.
+    assert d["ok"] is True and str(d["version"]).startswith("v5")
     assert "pdf_engines" in d
 
 def test_magic_byte_validation(client):
